@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alpha Horizon - Tracker</title>
+  <meta name="description" content="Alpha Horizon Portfolio Tracker: gestión de portafolio, métricas y universo de acciones del mercado mexicano.">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script type="module" src="/src/app.js"></script>
+</head>
+<body>
+
+  <!-- ─── Navigation ──────────────────────────────────────────────────────── -->
+  <nav class="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between sticky top-0 z-50">
+    <div class="flex items-center space-x-6">
+      <div class="text-xl font-bold tracking-tighter">Alpha Horizon</div>
+      <div class="hidden md:flex space-x-6 border-b-2 border-transparent">
+        <button onclick="window.__nav.navigate('home')" id="nav-home" class="nav-tab tab-active text-black pb-1 px-3 py-2 rounded-full">Home</button>
+        <button onclick="window.__nav.navigate('metrics')" id="nav-metrics" class="nav-tab text-gray-500 pb-1 px-3 py-2 rounded-full">Métricas</button>
+        <button onclick="window.__nav.navigate('universo')" id="nav-universo" class="nav-tab text-gray-500 pb-1 px-3 py-2 rounded-full">Universo</button>
+        <button onclick="window.__nav.navigate('stocks')" id="nav-stocks" class="nav-tab text-gray-500 pb-1 px-3 py-2 rounded-full">Stocks</button>
+        <button onclick="window.__nav.navigate('orders')" id="nav-orders" class="nav-tab text-gray-500 pb-1 px-3 py-2 rounded-full">Órdenes</button>
+        <button onclick="window.__nav.navigate('config')" id="nav-config" class="nav-tab text-gray-500 pb-1 px-3 py-2 rounded-full">Configuración</button>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 flex-wrap justify-end">
+      <div class="flex items-center gap-2">
+        <span id="auth-user-email" class="hidden lg:block max-w-48 truncate text-xs text-gray-500"></span>
+        <button id="login-button"  onclick="window.__auth.signInWithGoogle()"     class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap">Iniciar sesión con Google</button>
+        <button id="logout-button" onclick="window.__auth.signOutFromDashboard()" class="bg-gray-100 hover:bg-gray-200 text-black px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap hide">Cerrar sesión</button>
+      </div>
+      <button id="refresh-prices-button" onclick="window.__prices.refreshPricesManually()" class="bg-gray-100 hover:bg-gray-200 disabled:opacity-60 disabled:cursor-not-allowed text-black px-4 py-2 rounded-full text-sm font-medium transition whitespace-nowrap">↻ Actualizar precios</button>
+      <div class="relative w-64" id="global-search-container">
+        <input type="text" id="global-search"
+          oninput="window.__search.handleSearchInput(event)"
+          onkeydown="window.__search.handleSearchKeydown(event)"
+          placeholder="🔍 Buscar (ej. WALMEX.MX)" autocomplete="off"
+          class="w-full bg-gray-100 border-none rounded-full px-4 py-2 text-sm focus:ring-2 focus:ring-black outline-none">
+        <div id="global-search-suggestions" class="absolute left-0 right-0 top-full mt-2 bg-white border border-gray-200 rounded-2xl shadow-lg overflow-hidden hide"></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ─── Main ────────────────────────────────────────────────────────────── -->
+  <main class="max-w-7xl mx-auto p-6 space-y-6" id="app-container">
+    <div id="auth-status-banner" class="bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
+      <p id="auth-status-text" class="text-sm text-gray-600">Inicializando Firebase...</p>
+    </div>
+
+    <!-- ── View: Home ──────────────────────────────────────────────────── -->
+    <div id="view-home" class="space-y-6">
+      <div class="glass-card">
+        <h2 class="text-lg font-semibold mb-1">Valor actual del portafolio</h2>
+        <div class="flex items-end space-x-4">
+          <span class="text-4xl font-bold text-blue-600" id="port-value">$0.00 MXN</span>
+          <span class="text-lg font-medium text-green-500 mb-1" id="port-yield">+0.00% Hist.</span>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-semibold">Evolución Histórica vs Benchmark</h3>
+          <div class="flex space-x-2" id="chart-filters">
+            <button data-period="1W" onclick="window.__charts.updateChartPeriod('1W')" class="filter-btn px-3 py-1 text-xs rounded-full border border-gray-300 hover:bg-gray-100 transition">1S</button>
+            <button data-period="1M" onclick="window.__charts.updateChartPeriod('1M')" class="filter-btn px-3 py-1 text-xs rounded-full border border-gray-300 hover:bg-gray-100 transition">1M</button>
+            <button data-period="1Y" onclick="window.__charts.updateChartPeriod('1Y')" class="filter-btn px-3 py-1 text-xs rounded-full border border-gray-300 hover:bg-gray-100 transition">1A</button>
+            <button data-period="ALL" onclick="window.__charts.updateChartPeriod('ALL')" class="filter-btn px-3 py-1 text-xs rounded-full bg-black text-white font-medium">Todo</button>
+          </div>
+        </div>
+        <canvas id="homeChart" height="80"></canvas>
+      </div>
+
+      <div class="glass-card flex justify-between items-center">
+        <div>
+          <p class="text-sm text-gray-500">Disponible para comprar (MXN):</p>
+          <p class="text-2xl font-bold" id="cash-available">$10,000,000.00</p>
+        </div>
+        <div class="flex space-x-3">
+          <label class="bg-gray-100 hover:bg-gray-200 text-black px-4 py-2 rounded-full cursor-pointer text-sm font-medium transition">
+            Subir Operaciones JSON
+            <input type="file" id="upload-ops" class="hidden" accept=".json" onchange="window.__config.handleOpsUpload(event)">
+          </label>
+          <button onclick="window.__config.downloadOps()" class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium transition">Descargar Operaciones JSON</button>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <h3 class="font-semibold mb-4 text-xl">Mi portafolio</h3>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="text-gray-500 border-b">
+              <tr>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('ticker')">Emisora ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('shares')">Títulos ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('cost')">Costo Prom. ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('currentP')">Precio Merc. ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('valorMerc')">Valor Merc. ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('plusMinus')">Plus/Minus ↕</th>
+                <th class="pb-2 cursor-pointer hover:text-black transition" onclick="window.__nav.sortPortfolio('pct')">% Cartera ↕</th>
+              </tr>
+            </thead>
+            <tbody id="portfolio-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <h3 class="font-semibold text-lg mb-4">Órdenes Históricas (Todas)</h3>
+        <div class="overflow-y-auto max-h-96 custom-scroll">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="text-gray-500 border-b sticky top-0 bg-white">
+              <tr>
+                <th class="pb-2">Fecha Ejec.</th><th class="pb-2">Ticker</th><th class="pb-2">Tipo</th>
+                <th class="pb-2">Títulos</th><th class="pb-2">Precio Ejec.</th><th class="pb-2 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="orders-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── View: Ticker ────────────────────────────────────────────────── -->
+    <div id="view-ticker" class="space-y-6 hide">
+      <button id="ticker-back-button" onclick="window.__nav.goBackFromTicker()" class="text-sm text-gray-500 hover:text-black transition-colors">← Volver al Home</button>
+      <div class="glass-card flex justify-between items-center">
+        <div>
+          <h2 class="text-2xl font-bold" id="t-name">TICKER</h2>
+          <p class="text-gray-500 text-sm">Mercado de Capitales MX</p>
+        </div>
+        <div class="flex space-x-3">
+          <button onclick="window.__trade.openTradeModal('SELL')" class="bg-gray-200 text-black px-6 py-2 rounded-full font-medium">Vender</button>
+          <button onclick="window.__trade.openTradeModal('BUY')"  class="bg-black text-white px-6 py-2 rounded-full font-medium">Comprar</button>
+        </div>
+      </div>
+      <div class="glass-card">
+        <p class="text-sm text-gray-500">Precio actual</p>
+        <p class="text-4xl font-bold text-blue-600" id="t-price">$0.00 MXN</p>
+        <canvas id="tickerChart" height="100" class="mt-6"></canvas>
+      </div>
+    </div>
+
+    <!-- ── View: Métricas ──────────────────────────────────────────────── -->
+    <div id="view-metrics" class="space-y-6 hide">
+      <h2 class="text-2xl font-bold">Gráficos y Métricas</h2>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <div class="glass-card"><p class="text-sm text-gray-500">Rendimiento Total</p><p class="text-xl font-bold" id="m-rend">-</p></div>
+        <div class="glass-card"><p class="text-sm text-gray-500">Tracking Error (Anual)</p><p class="text-xl font-bold" id="m-te">-</p></div>
+        <div class="glass-card"><p class="text-sm text-gray-500">Sharpe Ratio</p><p class="text-xl font-bold" id="m-sharpe">-</p></div>
+        <div class="glass-card"><p class="text-sm text-gray-500">Hit Diario Promedio</p><p class="text-xl font-bold" id="m-hit">-</p></div>
+        <div class="glass-card"><p class="text-sm text-gray-500">Volatilidad Anualizada</p><p class="text-xl font-bold text-red-500" id="m-vol">-</p></div>
+        <div class="glass-card"><p class="text-sm text-gray-500">Beta vs Benchmark</p><p class="text-xl font-bold text-blue-500" id="m-beta">-</p></div>
+      </div>
+      <div class="glass-card">
+        <h3 class="font-semibold mb-4">Pesos Activos vs Benchmark (Over/Under Weights)</h3>
+        <div class="relative h-96 w-full"><canvas id="tornadoChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ── View: Universo ──────────────────────────────────────────────── -->
+    <div id="view-universo" class="space-y-6 hide">
+      <div class="flex justify-between items-center border-b pb-4">
+        <h2 class="text-2xl font-bold">Universo de Emisoras</h2>
+        <button onclick="window.__universo.updateUniversoUI()" class="text-sm text-gray-500 hover:text-black">↻ Recalcular Universo</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="universo-grids"></div>
+    </div>
+
+    <!-- ── View: Stocks ────────────────────────────────────────────────── -->
+    <div id="view-stocks" class="space-y-6 hide">
+      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b pb-4">
+        <div>
+          <h2 class="text-2xl font-bold">Stocks</h2>
+          <p class="text-sm text-gray-500">Listado general de acciones disponibles en el universo cargado.</p>
+        </div>
+        <div class="w-full md:w-80">
+          <label for="stocks-search" class="block text-sm font-medium text-gray-600 mb-2">Buscar emisora</label>
+          <input type="text" id="stocks-search" oninput="window.__stocks.renderStocksList(this.value)" placeholder="Filtrar por ticker..." autocomplete="off" class="w-full bg-gray-100 border-none rounded-2xl px-4 py-3 text-sm focus:ring-2 focus:ring-black outline-none">
+        </div>
+      </div>
+      <div class="glass-card">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="font-semibold text-lg">Listado de acciones</h3>
+            <p class="text-sm text-gray-500" id="stocks-summary">0 emisoras</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="text-gray-500 border-b">
+              <tr>
+                <th class="pb-3">Ticker</th><th class="pb-3">Precio actual</th><th class="pb-3">Cambio día</th><th class="pb-3">% día</th>
+              </tr>
+            </thead>
+            <tbody id="stocks-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── View: Órdenes ───────────────────────────────────────────────── -->
+    <div id="view-orders" class="space-y-6 hide">
+      <div class="flex flex-col gap-2 border-b pb-4">
+        <h2 class="text-2xl font-bold">Órdenes</h2>
+        <p class="text-sm text-gray-500">Historial completo de órdenes ejecutadas.</p>
+      </div>
+      <div class="glass-card">
+        <div class="overflow-y-auto max-h-[36rem] custom-scroll">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="text-gray-500 border-b sticky top-0 bg-white">
+              <tr>
+                <th class="pb-3">Fecha ejecución</th><th class="pb-3">Hora ejecución</th><th class="pb-3">Ticker</th>
+                <th class="pb-3">Tipo</th><th class="pb-3">Títulos</th><th class="pb-3">Precio ejecución</th>
+                <th class="pb-3">Correo ejecutor</th><th class="pb-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="orders-view-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── View: Configuración ─────────────────────────────────────────── -->
+    <div id="view-config" class="space-y-6 hide">
+      <h2 class="text-2xl font-bold">Configuración Inicial</h2>
+      <div class="glass-card space-y-4 max-w-2xl">
+        <div>
+          <label class="block text-sm font-medium mb-1">Capital Inicial (MXN)</label>
+          <input type="number" id="cfg-capital" value="10000000" class="w-full border rounded px-3 py-2 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Comisión por operación (ej. 0.00348)</label>
+          <input type="number" step="0.00001" id="cfg-comm" value="0.00348" class="w-full border rounded px-3 py-2 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Tasa Libre de Riesgo (Cetes) anualizada</label>
+          <input type="number" step="0.001" id="cfg-rfr" value="0.07" class="w-full border rounded px-3 py-2 outline-none">
+        </div>
+        <div class="pt-4 border-t">
+          <label class="block text-sm font-medium mb-1">Subir Archivo de Precios Históricos (JSON) <span class="text-red-500 text-xs">*Debe incluir ticker 'MEXTRAC09.MX'</span></label>
+          <input type="file" id="cfg-prices" accept=".json" class="w-full text-sm">
+        </div>
+        <div class="pt-2">
+          <label class="block text-sm font-medium mb-1">Subir Archivo Benchmark (JSON)</label>
+          <input type="file" id="cfg-bench" accept=".json" class="w-full text-sm">
+        </div>
+        <div class="pt-2 border-t">
+          <label class="block text-sm font-medium mb-1">URL pública Google Sheets CSV (overlay de precios)</label>
+          <input type="url" id="cfg-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full border rounded px-3 py-2 outline-none">
+          <p class="text-xs text-gray-500 mt-2">Se usa como overlay del último precio y se refresca automáticamente cada 5 minutos.</p>
+        </div>
+        <div class="pt-4 border-t">
+          <p class="text-sm font-medium text-gray-900 mb-1">Mantenimiento de operaciones</p>
+          <p class="text-xs text-gray-500 mb-3">Usa esta acción solo si necesitas reiniciar por completo el portafolio almacenado en Firestore.</p>
+          <button onclick="window.__config.resetOperationsInFirestore()" class="w-full bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-full font-medium transition">Resetear operaciones</button>
+        </div>
+        <button onclick="window.__config.saveConfig()" class="bg-black text-white px-6 py-2 rounded-full w-full mt-4">Guardar y Aplicar</button>
+        <p id="tracker-version-label" class="pt-2 text-center text-xs text-gray-400">Versión del tracker: -</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ─── Trade Modal ──────────────────────────────────────────────────────── -->
+  <div id="trade-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hide">
+    <div class="bg-white rounded-xl p-6 w-96 relative shadow-2xl">
+      <button onclick="window.__toast.closeModal('trade-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-black">✖</button>
+      <h2 class="text-xl font-bold mb-4" id="modal-title">Comprar / Vender</h2>
+      <div class="bg-gray-100 p-3 rounded-lg mb-4 flex justify-between">
+        <div>
+          <p class="font-bold" id="modal-ticker">TICKER</p>
+          <p class="text-sm text-gray-500" id="modal-price">$0.00 MXN</p>
+        </div>
+      </div>
+      <p class="text-sm mb-2" id="modal-available">Disponible: $0.00</p>
+      <div class="mb-4">
+        <label class="block text-sm font-medium mb-1">Títulos a operar:</label>
+        <input type="number" id="modal-shares" onkeyup="window.__trade.calcTradeTotal()" class="w-full border bg-gray-50 rounded px-3 py-2 outline-none focus:border-black" placeholder="0">
+      </div>
+      <div class="mb-6">
+        <p class="text-sm text-gray-500 flex justify-between"><span>Comisión:</span> <span id="modal-comm">$0.00</span></p>
+        <p class="text-sm font-bold flex justify-between mt-1"><span>Total Estimado:</span> <span id="modal-total">$0.00</span></p>
+      </div>
+      <button id="modal-btn" onclick="window.__trade.executeTrade()" class="w-full bg-black text-white py-3 rounded-full font-medium">Ejecutar Orden</button>
+    </div>
+  </div>
+
+  <!-- ─── Edit Operation Modal ─────────────────────────────────────────────── -->
+  <div id="edit-op-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hide">
+    <div class="bg-white rounded-xl p-6 w-96 relative shadow-2xl">
+      <button onclick="window.__toast.closeModal('edit-op-modal')" class="absolute top-4 right-4 text-gray-500 hover:text-black">✖</button>
+      <h2 class="text-xl font-bold mb-4">Editar Operación</h2>
+      <input type="hidden" id="edit-op-index">
+      <input type="hidden" id="edit-op-doc-id">
+      <div class="mb-3"><label class="block text-xs font-medium text-gray-500">Ticker</label><input type="text" id="edit-op-ticker" class="w-full border rounded px-3 py-2 bg-gray-100" readonly></div>
+      <div class="mb-3"><label class="block text-xs font-medium text-gray-500">Fecha de Ejecución</label><input type="date" id="edit-op-date" class="w-full border rounded px-3 py-2"></div>
+      <div class="mb-3">
+        <label class="block text-xs font-medium text-gray-500">Tipo (BUY / SELL)</label>
+        <select id="edit-op-side" class="w-full border rounded px-3 py-2 bg-white">
+          <option value="BUY">BUY</option><option value="SELL">SELL</option>
+        </select>
+      </div>
+      <div class="mb-3"><label class="block text-xs font-medium text-gray-500">Títulos</label><input type="number" id="edit-op-shares" step="0.0001" class="w-full border rounded px-3 py-2"></div>
+      <div class="mb-6"><label class="block text-xs font-medium text-gray-500">Precio de Ejecución</label><input type="number" id="edit-op-price" step="0.0001" class="w-full border rounded px-3 py-2"></div>
+      <button onclick="window.__trade.saveEditedOperation()" class="w-full bg-blue-600 text-white py-2 rounded-full font-medium">Guardar Cambios</button>
+    </div>
+  </div>
+
+  <!-- ─── Toast ────────────────────────────────────────────────────────────── -->
+  <div id="tracker-toast" class="fixed top-5 right-5 z-[70] hide">
+    <div id="tracker-toast-card" class="min-w-[280px] max-w-sm rounded-2xl border bg-white shadow-2xl px-4 py-3">
+      <div class="flex items-start gap-3">
+        <div id="tracker-toast-icon" class="mt-0.5 text-sm font-bold text-gray-500">i</div>
+        <div class="flex-1"><p id="tracker-toast-message" class="text-sm text-gray-700"></p></div>
+        <button onclick="window.__toast.hideToast()" class="text-gray-400 hover:text-black transition-colors text-sm">✖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Confirm Modal ────────────────────────────────────────────────────── -->
+  <div id="confirm-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[80] hide">
+    <div class="bg-white rounded-2xl p-6 w-[92%] max-w-md relative shadow-2xl">
+      <button onclick="window.__toast.resolveConfirmModal(false)" class="absolute top-4 right-4 text-gray-400 hover:text-black transition-colors">✖</button>
+      <h2 id="confirm-modal-title" class="text-xl font-bold mb-3">Confirmar acción</h2>
+      <p id="confirm-modal-message" class="text-sm text-gray-600 leading-6 mb-6"></p>
+      <div class="flex gap-3 justify-end">
+        <button id="confirm-modal-cancel"  onclick="window.__toast.resolveConfirmModal(false)" class="bg-gray-100 hover:bg-gray-200 text-black px-4 py-2 rounded-full text-sm font-medium transition">Cancelar</button>
+        <button id="confirm-modal-confirm" onclick="window.__toast.resolveConfirmModal(true)"  class="bg-black hover:bg-gray-800 text-white px-4 py-2 rounded-full text-sm font-medium transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
